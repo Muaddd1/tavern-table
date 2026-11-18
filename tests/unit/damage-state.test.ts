@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustDamage } from "@/lib/rules/state";
+import { addCondition, adjustDamage, hasCondition, newState } from "@/lib/rules/state";
 import { deriveSheet } from "@/lib/rules/sheet";
 import { kael } from "../fixtures/characters";
 
@@ -20,5 +20,22 @@ describe("adjustDamage", () => {
 
   it("untyped damage ignores every list", () => {
     expect(adjustDamage(9, undefined, sheet, ["fire"], ["fire"])).toBe(9);
+  });
+});
+
+describe("hasCondition", () => {
+  it("sees conditions that come with another one", () => {
+    const out = addCondition(newState(sheet), "unconscious");
+    expect(out.conditions).toEqual(["unconscious"]);
+    expect(hasCondition(out, "unconscious")).toBe(true);
+    expect(hasCondition(out, "incapacitated")).toBe(true);
+    expect(hasCondition(out, "prone")).toBe(true);
+    expect(hasCondition(out, "poisoned")).toBe(false);
+  });
+
+  it("stunned implies incapacitated but not prone", () => {
+    const s = addCondition(newState(sheet), "stunned");
+    expect(hasCondition(s, "incapacitated")).toBe(true);
+    expect(hasCondition(s, "prone")).toBe(false);
   });
 });
