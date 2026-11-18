@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCharacter, listCharacters, saveCharacter } from "@/lib/characters/store";
+import { deleteCharacter, duplicateCharacter, getCharacter, listCharacters, restoreVersion, saveCharacter, updateMeta } from "@/lib/characters/store";
 import { kael } from "../fixtures/characters";
 
 let data: Map<string, string>;
@@ -43,5 +43,37 @@ describe("version history", () => {
     expect(versions).toHaveLength(30);
     expect(versions[0].character.name).toBe("v39");
     expect(versions[29].character.name).toBe("v10");
+  });
+});
+
+describe("library actions", () => {
+  it("restores an old version and keeps the replaced one in history", () => {
+    saveCharacter(kael, "k");
+    saveCharacter({ ...kael, name: "Renamed" }, "k");
+    const at = getCharacter("k")!.versions[0].at;
+    restoreVersion("k", at);
+    const c = getCharacter("k")!;
+    expect(c.character.name).toBe("Kael Ashford");
+    expect(c.versions[0].character.name).toBe("Renamed");
+    restoreVersion("k", -1);
+    expect(getCharacter("k")!.character.name).toBe("Kael Ashford");
+  });
+
+  it("duplicates under a new id with (copy) in the name", () => {
+    saveCharacter(kael, "k");
+    const id = duplicateCharacter("k")!;
+    expect(id).not.toBe("k");
+    expect(getCharacter(id)!.character.name).toBe("Kael Ashford (copy)");
+    expect(duplicateCharacter("missing")).toBeNull();
+  });
+
+  it("files, archives and deletes only the chosen character", () => {
+    saveCharacter(kael, "a");
+    saveCharacter(kael, "b");
+    updateMeta("a", { folder: "Campaign", archived: true });
+    expect(getCharacter("a")).toMatchObject({ folder: "Campaign", archived: true });
+    expect(getCharacter("b")!.folder).toBeUndefined();
+    expect(deleteCharacter("a")).toBe(true);
+    expect(listCharacters().map((c) => c.id)).toEqual(["b"]);
   });
 });
