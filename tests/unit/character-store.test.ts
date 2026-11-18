@@ -25,3 +25,23 @@ describe("guest character store", () => {
     expect(getCharacter("missing")).toBeNull();
   });
 });
+
+describe("version history", () => {
+  it("keeps the previous copy only when the character actually changed", () => {
+    saveCharacter(kael, "k");
+    saveCharacter(kael, "k");
+    expect(getCharacter("k")!.versions).toHaveLength(0);
+    saveCharacter({ ...kael, name: "Kael II" }, "k");
+    const saved = getCharacter("k")!;
+    expect(saved.character.name).toBe("Kael II");
+    expect(saved.versions.map((v) => v.character.name)).toEqual(["Kael Ashford"]);
+  });
+
+  it("caps the history at 30 versions, newest first", () => {
+    for (let i = 0; i <= 40; i++) saveCharacter({ ...kael, name: `v${i}` }, "k");
+    const { versions } = getCharacter("k")!;
+    expect(versions).toHaveLength(30);
+    expect(versions[0].character.name).toBe("v39");
+    expect(versions[29].character.name).toBe("v10");
+  });
+});
