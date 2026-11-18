@@ -77,3 +77,18 @@ describe("library actions", () => {
     expect(listCharacters().map((c) => c.id)).toEqual(["b"]);
   });
 });
+
+describe("when browser storage misbehaves", () => {
+  it("reports saved: false when storage is full, without throwing", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new DOMException("full", "QuotaExceededError"); } });
+    expect(saveCharacter(kael, "k")).toEqual({ id: "k", saved: false });
+  });
+
+  it("treats corrupt or blocked storage as an empty library", () => {
+    data.set("tavern.characters.v1", "{not json");
+    expect(listCharacters()).toEqual([]);
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => {} });
+    expect(listCharacters()).toEqual([]);
+    expect(getCharacter("k")).toBeNull();
+  });
+});
