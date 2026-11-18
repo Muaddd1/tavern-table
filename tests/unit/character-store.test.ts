@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteCharacter, duplicateCharacter, getCharacter, listCharacters, restoreVersion, saveCharacter, updateMeta } from "@/lib/characters/store";
+import { deleteCharacter, duplicateCharacter, getCharacter, listCharacters, readShareHash, restoreVersion, saveCharacter, shareLink, updateMeta } from "@/lib/characters/store";
 import { kael } from "../fixtures/characters";
 
 let data: Map<string, string>;
@@ -90,5 +90,25 @@ describe("when browser storage misbehaves", () => {
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => {} });
     expect(listCharacters()).toEqual([]);
     expect(getCharacter("k")).toBeNull();
+  });
+});
+
+describe("share links", () => {
+  it("round-trips a character through a URL-safe hash, leaving the portrait out", () => {
+    const c = { ...kael, name: "Kaël ✦ Ashford", details: { backstory: "Once a gladiator.", portrait: "data:image/png;base64," + "A".repeat(5000) } };
+    const link = shareLink(c, "https://example.test");
+    const [base, hash] = link.split("#");
+    expect(base).toBe("https://example.test/characters/share");
+    expect(hash).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(link.length).toBeLessThan(5000);
+    const back = readShareHash(`#${hash}`)!;
+    expect(back.name).toBe("Kaël ✦ Ashford");
+    expect(back.details).toEqual({ backstory: "Once a gladiator." });
+    expect(back.classes).toEqual(kael.classes);
+  });
+
+  it("returns null for a damaged hash", () => {
+    expect(readShareHash("#%%%")).toBeNull();
+    expect(readShareHash("#" + btoa("not json"))).toBeNull();
   });
 });
