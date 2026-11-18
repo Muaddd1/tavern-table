@@ -34,3 +34,21 @@ describe("AI spending limits", () => {
     expect(spend("ann")).toEqual({ ok: true, used: 1, limit: 1 });
   });
 });
+
+describe("AI config helpers", () => {
+  it("is off without a key and uses the default model unless overridden", async () => {
+    const ai = await load({ ANTHROPIC_API_KEY: "", ANTHROPIC_MODEL: "" });
+    expect(ai.aiConfigured()).toBe(false);
+    expect(ai.MODEL()).toBe("claude-opus-5-5");
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.stubEnv("ANTHROPIC_MODEL", "claude-sonnet-5-5");
+    expect(ai.aiConfigured()).toBe(true);
+    expect(ai.MODEL()).toBe("claude-sonnet-5-5");
+  });
+
+  it("keys callers by the first forwarded IP, else local", async () => {
+    const { callerKey } = await load({});
+    expect(callerKey(new Request("http://x", { headers: { "x-forwarded-for": " 203.0.113.7 , 10.0.0.1" } }))).toBe("203.0.113.7");
+    expect(callerKey(new Request("http://x"))).toBe("local");
+  });
+});
