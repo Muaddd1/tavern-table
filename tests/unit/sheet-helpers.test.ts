@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { abilityMod, explain, explained, formatDamage } from "@/lib/rules/sheet";
+import { abilityMod, deriveSheet, explain, explained, formatDamage, totalLevel } from "@/lib/rules/sheet";
+import { fixtures, kael } from "../fixtures/characters";
 
 describe("abilityMod", () => {
   it("follows the 5e table, rounding down for odd and low scores", () => {
@@ -21,5 +22,15 @@ describe("tooltip and damage formatting", () => {
     expect(formatDamage("2d6", 0)).toBe("2d6");
     expect(formatDamage("1d8", 3)).toBe("1d8+3");
     expect(formatDamage("1d4", -1)).toBe("1d4-1");
+  });
+});
+
+describe("totalLevel", () => {
+  it("adds every class, and proficiency follows the total, not one class", () => {
+    const multi = fixtures.find((f) => f.name === "Paladin 5 / Sorcerer 3")!.character;
+    expect(totalLevel(multi)).toBe(8);
+    expect(deriveSheet(multi).proficiency.value).toBe(3);
+    expect(totalLevel(kael)).toBe(4);
+    expect(totalLevel({ ...kael, classes: [] })).toBe(0);
   });
 });
