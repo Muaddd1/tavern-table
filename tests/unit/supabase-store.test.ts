@@ -55,3 +55,19 @@ describe("publish", () => {
     ]);
   });
 });
+
+describe("publish edge cases", () => {
+  it("skips the network when there is nothing to send", async () => {
+    const f = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", f);
+    await supabaseStore.publish(state, []);
+    await supabaseStore.publish(state, [ev({ kind: "members", ids: [] })]);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("never throws when the broadcast fails (clients catch up from the next snapshot)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://x.supabase.co");
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => { throw new TypeError("offline"); }));
+    await expect(supabaseStore.publish(state, [ev({ kind: "all" })])).resolves.toBeUndefined();
+  });
+});
