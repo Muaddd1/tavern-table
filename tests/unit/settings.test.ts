@@ -43,3 +43,37 @@ describe("updateSettings", () => {
     expect(getSettings().narration).toBe(true);
   });
 });
+
+describe("device-dependent choices", () => {
+  const nav = (o: { deviceMemory?: number; hardwareConcurrency?: number; userAgent?: string }) =>
+    vi.stubGlobal("navigator", { hardwareConcurrency: 8, userAgent: "Desktop", ...o });
+
+  it("fast rolls when chosen or when the OS asks for reduced motion", async () => {
+    const { wantsFastRolls, updateSettings } = await load();
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(prefers-reduced-motion: reduce)" }));
+    expect(wantsFastRolls()).toBe(true);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    expect(wantsFastRolls()).toBe(false);
+    updateSettings({ fastRolls: true });
+    expect(wantsFastRolls()).toBe(true);
+  });
+
+  it("auto quality drops to low on small-memory, few-core or mobile devices", async () => {
+    const { detectQuality } = await load();
+    nav({});
+    expect(detectQuality()).toBe("high");
+    nav({ deviceMemory: 4 });
+    expect(detectQuality()).toBe("low");
+    nav({ hardwareConcurrency: 2 });
+    expect(detectQuality()).toBe("low");
+    nav({ userAgent: "Mozilla/5.0 (iPhone) Mobile/15E148" });
+    expect(detectQuality()).toBe("low");
+  });
+
+  it("a chosen quality wins over detection", async () => {
+    const { detectQuality, updateSettings } = await load();
+    nav({ deviceMemory: 2 });
+    updateSettings({ quality: "high" });
+    expect(detectQuality()).toBe("high");
+  });
+});
