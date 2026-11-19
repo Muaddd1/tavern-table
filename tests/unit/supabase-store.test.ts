@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { channelName, supabaseConfigured } from "@/lib/room/supabase-store";
+import { channelName, supabaseConfigured, supabaseStore } from "@/lib/room/supabase-store";
+import type { RoomEvent, RoomState } from "@/lib/room/types";
 
 beforeEach(() => vi.stubEnv("ROOM_CHANNEL_SECRET", "test-secret"));
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -31,5 +32,26 @@ describe("supabaseConfigured", () => {
     expect(supabaseConfigured()).toBe(true);
     vi.stubEnv("ROOM_CHANNEL_SECRET", "");
     expect(supabaseConfigured()).toBe(false);
+  });
+});
+
+const state = { id: "room1", epoch: 3 } as RoomState;
+const ev = (audience: RoomEvent["audience"]): RoomEvent => ({ seq: 1, type: "x", audience, payload: {}, at: 0 });
+
+describe("publish", () => {
+  it("sends each event to its audience's channels in one broadcast call", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://x.supabase.co");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key");
+    const f = vi.fn<typeof fetch>(async () => new Response("{}"));
+    vi.stubGlobal("fetch", f);
+    await supabaseStore.publish(state, [ev({ kind: "all" }), ev({ kind: "dm" }), ev({ kind: "members", ids: ["m1", "m2"] })]);
+    expect(f).toHaveBeenCalledTimes(1);
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe("https://x.supabase.co/realtime/v1/api/broadcast");
+    expect(init?.headers).toMatchObject({ apikey: "test-key", Authorization: "Bearer test-key" });
+    const topics = (JSON.parse(String(init?.body)).messages as { topic: string }[]).map((m) => m.topic);
+    expect(topics).toEqual([
+      channelName("room1", 3, "public"), channelName("room1", 3, "dm"), channelName("room1", 3, "member:m1"), channelName("room1", 3, "member:m2"),
+    ]);
   });
 });
