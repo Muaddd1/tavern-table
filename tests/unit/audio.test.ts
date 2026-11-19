@@ -39,3 +39,27 @@ describe("playScene", () => {
     expect(howls.at(-1)!.src).toBe("https://cdn.example/song.mp3");
   });
 });
+
+describe("scene changes", () => {
+  it("keeps the same track playing instead of restarting it", () => {
+    audio.playScene("tavern", "calm", 0);
+    vi.advanceTimersByTime(0);
+    audio.playScene("tavern", "calm", 0);
+    expect(howls).toHaveLength(2);
+    expect(howls.some((h) => h.unloaded)).toBe(false);
+  });
+
+  it("cross-fades: the old track fades out at the start time, then unloads", () => {
+    audio.playScene("tavern", "calm", 0);
+    vi.advanceTimersByTime(0);
+    audio.playScene("tavern", "battle", 500);
+    const [, calm, battle] = howls;
+    expect(battle.src).toBe("/audio/music-battle.mp3");
+    vi.advanceTimersByTime(500);
+    expect(calm.fades.at(-1)).toEqual([0.5, 0]);
+    expect(battle.playing).toBe(true);
+    expect(calm.unloaded).toBe(false);
+    vi.advanceTimersByTime(2600);
+    expect(calm.unloaded).toBe(true);
+  });
+});
