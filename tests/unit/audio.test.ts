@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const howls = vi.hoisted(() => [] as FakeHowl[]);
+const volume = vi.hoisted(() => ({ music: 0.5, ambience: 0.6 }));
 class FakeHowl {
   src: string; vol: number; playing = false; unloaded = false; fades: [number, number][] = [];
   constructor(o: { src: string[]; volume: number }) { this.src = o.src[0]; this.vol = o.volume; howls.push(this); }
@@ -10,7 +11,7 @@ class FakeHowl {
   unload() { this.unloaded = true; }
 }
 vi.mock("howler", () => ({ Howl: FakeHowl }));
-vi.mock("@/lib/settings", () => ({ getSettings: () => ({ volume: { music: 0.5, ambience: 0.6 } }) }));
+vi.mock("@/lib/settings", () => ({ getSettings: () => ({ volume }) }));
 
 let audio: typeof import("@/lib/room/audio");
 beforeEach(async () => {
@@ -18,6 +19,7 @@ beforeEach(async () => {
   vi.setSystemTime(0);
   vi.resetModules();
   howls.length = 0;
+  Object.assign(volume, { music: 0.5, ambience: 0.6 });
   audio = await import("@/lib/room/audio");
 });
 afterEach(() => vi.useRealTimers());
@@ -61,5 +63,24 @@ describe("scene changes", () => {
     expect(calm.unloaded).toBe(false);
     vi.advanceTimersByTime(2600);
     expect(calm.unloaded).toBe(true);
+  });
+});
+
+describe("volume and stop", () => {
+  it("applyVolumes() pushes new slider values to both tracks", () => {
+    audio.playScene("tavern", "calm", 0);
+    vi.advanceTimersByTime(0);
+    Object.assign(volume, { music: 0.1, ambience: 0.9 });
+    audio.applyVolumes();
+    expect(howls.map((h) => h.vol)).toEqual([0.9, 0.1]);
+  });
+
+  it("stopScene() unloads everything, so the next scene starts fresh", () => {
+    audio.playScene("tavern", "calm", 0);
+    audio.stopScene();
+    expect(howls.every((h) => h.unloaded)).toBe(true);
+    expect(() => audio.applyVolumes()).not.toThrow();
+    audio.playScene("tavern", "calm", 0);
+    expect(howls).toHaveLength(4);
   });
 });
