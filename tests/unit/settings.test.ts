@@ -27,3 +27,19 @@ describe("settings loading", () => {
     expect(getSettings().diceSkin).toBe("bone");
   });
 });
+
+describe("updateSettings", () => {
+  it("saves the change and keeps the other settings", async () => {
+    const { getSettings, updateSettings } = await load();
+    updateSettings({ fastRolls: true });
+    expect(getSettings().fastRolls).toBe(true);
+    expect(JSON.parse(data.get("tavern.settings.v1")!)).toMatchObject({ fastRolls: true, diceSkin: "bone" });
+  });
+
+  it("still applies for this visit when storage refuses the write", async () => {
+    const { getSettings, updateSettings } = await load();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new DOMException("full", "QuotaExceededError"); } });
+    expect(() => updateSettings({ narration: true })).not.toThrow();
+    expect(getSettings().narration).toBe(true);
+  });
+});
