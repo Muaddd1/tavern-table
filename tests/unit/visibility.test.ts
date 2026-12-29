@@ -13,3 +13,12 @@ describe("visibleTo", () => {
     expect(seen([hero, ally, token("spy", 1, { hidden: true }), token("orc", 2)])).toEqual(["hero", "ally", "orc"]);
   });
 });
+
+describe("visibleTo with fog", () => {
+  it("shows a monster only once its own square is revealed", () => {
+    const orc = token("orc", 3);
+    expect(seen([hero, orc], { fog: true })).toEqual(["hero"]);
+    expect(seen([hero, orc], { fog: true, revealed: ["2,0"] })).toEqual(["hero"]);
+    expect(seen([hero, orc], { fog: true, revealed: ["3,0"] })).toEqual(["hero", "orc"]);
+  });
+});
