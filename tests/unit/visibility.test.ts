@@ -22,3 +22,19 @@ describe("visibleTo with fog", () => {
     expect(seen([hero, orc], { fog: true, revealed: ["3,0"] })).toEqual(["hero", "orc"]);
   });
 });
+
+describe("visibleTo with walls", () => {
+  const walls = [{ a: { x: 2, y: -5 }, b: { x: 2, y: 5 } }];
+  const orc = token("orc", 4);
+
+  it("hides a monster behind a wall from that player only", () => {
+    const scout = token("scout", 6, { memberId: "p2" });
+    expect(seen([hero, scout, orc], { walls })).not.toContain("orc");
+    expect(seen([hero, scout, orc], { walls }, "p2")).toContain("orc");
+  });
+
+  it("lends the party's eyes to a player without a token", () => {
+    expect(seen([hero, orc], { walls }, "watcher")).toEqual(["hero"]);
+    expect(seen([hero, orc], {}, "watcher")).toEqual(["hero", "orc"]);
+  });
+});
