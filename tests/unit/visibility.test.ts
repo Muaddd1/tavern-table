@@ -38,3 +38,18 @@ describe("visibleTo with walls", () => {
     expect(seen([hero, orc], {}, "watcher")).toEqual(["hero", "orc"]);
   });
 });
+
+describe("visibleTo in the dark", () => {
+  const orc = token("orc", 6); // 30 ft away
+
+  it("needs a light that reaches the monster", () => {
+    expect(seen([hero, orc], { dark: true })).toEqual(["hero"]);
+    expect(seen([{ ...hero, light: 25 }, orc], { dark: true })).toEqual(["hero"]);
+    expect(seen([{ ...hero, light: 30 }, orc], { dark: true })).toEqual(["hero", "orc"]);
+  });
+
+  it("or darkvision that reaches it", () => {
+    expect(seen([{ ...hero, darkvision: 25 }, orc], { dark: true })).toEqual(["hero"]);
+    expect(seen([{ ...hero, darkvision: 60 }, orc], { dark: true })).toEqual(["hero", "orc"]);
+  });
+});
