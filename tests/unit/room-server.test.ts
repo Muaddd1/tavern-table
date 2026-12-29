@@ -20,3 +20,23 @@ describe("authenticate", () => {
     expect(await authenticate(memoryStore, "auth-a", req())).toBeNull();
   });
 });
+
+describe("channelsFor", () => {
+  const state = { id: "r1", epoch: 2 } as RoomState;
+  const player = { id: "p1", role: "player" } as Member;
+  const configure = (value: string) => ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "ROOM_CHANNEL_SECRET"].forEach((k) => vi.stubEnv(k, value));
+
+  it("gives the DM channel to the DM only", () => {
+    configure("test-value");
+    const dm = channelName("r1", 2, "dm");
+    expect(transport()).toBe("supabase");
+    expect(channelsFor(state, player)).toEqual([channelName("r1", 2, "public"), channelName("r1", 2, "member:p1")]);
+    expect(channelsFor(state, { ...player, id: "d1", role: "dm" })).toContain(dm);
+  });
+
+  it("has no channels when rooms run in memory", () => {
+    configure("");
+    expect(transport()).toBe("sse");
+    expect(channelsFor(state, player)).toBeNull();
+  });
+});
